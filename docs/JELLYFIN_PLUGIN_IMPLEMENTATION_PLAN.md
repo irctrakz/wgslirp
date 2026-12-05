@@ -1400,18 +1400,24 @@ accurately distinguish pending, applied and failed changes.
   lifecycle. `j3-anchor-cleanup-linux.log` reports `WGSLIRP_J3_EXIT=0`.
 - [x] Review J3 before starting J4. Approved after anchored synchronization
   and guaranteed fixture cleanup passed review.
+  Plugin commit `79a9f64` and plan commit `1f3f587` were committed and pushed
+  before J4 work began.
 
 ### J4 — Implement endpoint settings and client provisioning
 
-- [ ] Configure public WireGuard endpoint, virtual Jellyfin endpoint and actual
+- [x] Configure public WireGuard endpoint, virtual Jellyfin endpoint and actual
   host destination as distinct values, including container deployments.
-- [ ] Support peer public-key import first.
-- [ ] Add generated client configurations with narrow service routes, MTU and
+- [x] Support peer public-key import first.
+- [x] Add generated client configurations with narrow service routes, MTU and
   optional keepalive. Keep WireGuard key operations in Go rather than adding a
   second cryptographic implementation in C#.
 - [ ] Return generated client private keys through explicit provisioning and avoid
   retaining them by default. Define configuration re-download behavior accordingly.
-- [ ] Verify ordinary WireGuard clients can import the configuration and reach
+  Deferred for a Go protocol extension: the pinned v1 helper supports public-key
+  import and has no key-generation operation. The import-first path exports a
+  template completed locally with the client's existing private key. Every
+  re-download contains the placeholder again; client private keys stay local.
+- [x] Verify ordinary WireGuard clients can import the configuration and reach
   Jellyfin without tunneling unrelated Internet traffic.
 
 | Address | Meaning |
@@ -1422,6 +1428,91 @@ accurately distinguish pending, applied and failed changes.
 
 **Complete when:** an administrator can provision a client that reaches the
 intended Jellyfin service using the documented address and routing model.
+
+**J4 import-first review checkpoint**
+
+- `EndpointSettings` separates the advertised UDP host/port, the helper's
+  listener port, the virtual Jellyfin IPv4/TCP endpoint and the host-side IPv4
+  destination. The latter is interpreted in the helper's network namespace,
+  including container bridge destinations. HTTP/HTTPS URLs, MTU and optional
+  keepalive are configured explicitly. Validation rejects malformed hosts,
+  injection characters, unspecified/multicast public addresses, invalid ports
+  and noncanonical subnet settings. Existing resource limits are preserved.
+- `ImportPeerAsync` allocates a /32 under the controller's durable mutation
+  serialization. It excludes the subnet's network/broadcast addresses, virtual
+  service address and all historical assignments. Idempotent retries preserve
+  their original allocation; exhausted pools fail. Imported peers use the J3
+  acknowledgement/recovery path. Existing state without provisioning metadata
+  remains supported by the generic J3 configuration entry point.
+- `GetClientConfigurationAsync` requires applied current policy and verifies
+  the helper's authoritative peer snapshot before rendering the active server
+  public key. The template has one virtual-service /32 route, assigned client
+  /32, MTU, optional keepalive and bracketed public IPv6 literals. Revoked peers
+  cannot export a configuration. The private-key placeholder is completed
+  locally by the client. This implementation follows the v1 public-key-import
+  baseline; generated-key provisioning remains unchecked above.
+- Windows checks passed endpoint validation, distinct NAT/container mapping,
+  IPv6 formatting, narrow routes, keepalive omission, pool exhaustion,
+  permanent reservations, idempotent import, stored endpoint settings,
+  acknowledged live import and revoked-export rejection. Locked restore and
+  Release build passed with zero warnings/errors. `git diff --check` passed.
+- A test-only Go client uses the pinned WireGuard Go implementation and an
+  in-memory network stack. The test completes the exported template locally
+  with the RFC 7748 client key, establishes an encrypted TCP connection through
+  the published helper to the host listener, and verifies the echo. It checks
+  the exact virtual /32 route and rejects an unrelated Internet connection.
+  No WireGuard cryptographic implementation was added to C#.
+- Initial emulated Linux runs stopped in existing C# fake-helper startup and
+  recovery fixtures. The runner now dispatches fake-helper mode through a
+  small entry point before invoking the full acceptance runner. All existing
+  checks and their timeout values were retained. Final Windows acceptance and
+  the complete unprivileged Linux amd64 suite passed. The final TCG VM used
+  four virtual CPUs and 2 GiB memory. `j4-provisioning-linux-final.log` reports
+  `WGSLIRP_J4_EXIT=0`, including the new encrypted-template test and all existing
+  J1–J3 and published-helper smoke checks.
+- Linux CI now builds the pinned test-only Go client and requires the encrypted
+  provisioning acceptance alongside helper smoke. The temporary Go toolchain
+  was restored from the SHA256-verified official Go 1.23.12 archive after
+  missing standard-library files prevented the initial test-client build.
+- Full Jellyfin boot, native desktop WireGuard GUI import, and native ARM64
+  execution were not run at this checkpoint. Encrypted acceptance used the
+  standard Go WireGuard device and the mapped TCP echo fixture.
+**J4 review fixes and validation (2026-11-28)**
+
+- [x] Reject virtual service addresses that conflict with any active or revoked
+  client assignment. Validation runs under the controller mutation lock before
+  stopping the helper or saving settings. Regressions exercise active and revoked
+  reservations and verify unchanged policy bytes, generation, secret identity,
+  helper session, launch count, applied state and active client template.
+- [x] Require a fixed nonzero listener port for provisioning. Public and listener
+  ports may still differ for NAT. Regressions reject zero both during endpoint
+  construction and during reconfiguration of an applied policy, preserving the
+  saved policy and running session. Generic J3 settings without provisioning
+  metadata retain their existing compatibility behavior.
+- [x] Await the fixture's startup task before asserting completed cleanup.
+  Deterministic regressions hold startup completion beyond disposal, both during
+  handshake and after readiness, then release and await it before verifying the
+  stopped supervisor and reaped children. The original injected assertion remains
+  preserved. Existing timeout values were not changed; the awaited completion
+  uses the existing five-second fixture bound.
+- [x] Windows locked restore and Release build passed with zero warnings/errors.
+  The complete Windows acceptance suite passed three consecutive runs after the
+  fixes, including all four immediate/delayed startup-cleanup cases and the new
+  endpoint regressions. Repeat logs are `j4-review-fixes-windows-1.log` and
+  `j4-review-fixes-windows-2.log` in the local acceptance workspace.
+- [x] Linux amd64 acceptance passed using the rebuilt image containing the fixed
+  assemblies, with the existing four-vCPU/2-GiB TCG VM configuration. This included
+  all protocol/lifecycle/durable-state/provisioning regressions, pinned helper
+  discovery and restart, durable revocation, encrypted mapped TCP from the client
+  template, narrow routes, and helper hello/validate/start/status/stop.
+  `j4-review-fixes-linux.log` reports `WGSLIRP_J4_EXIT=0`.
+- [x] `git diff --check` passed in both repositories. J4 remains uncommitted for
+  another review; J5 has not started. The import-first scope and unverified full
+  Jellyfin boot, desktop GUI import and ARM64 acceptance remain as documented above.
+- [x] Review J4 before starting J5. Approved 2026-12-05 after reservation,
+  listener-port and deterministic cleanup fixes passed review. J4's import-first
+  scope is complete; generated-key provisioning remains explicitly deferred to a
+  Go protocol extension. Commit and push this checkpoint before starting J5.
 
 ### J5 — Add the dashboard and administrator API
 
