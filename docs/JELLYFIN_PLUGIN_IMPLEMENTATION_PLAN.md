@@ -14,8 +14,8 @@ Build two coordinated projects with a versioned binary protocol between them:
 - **wgslirp repository:** retain the Go networking core and deliver a standalone
   helper executable, protocol, destination policy, peer operations and binary releases.
 - **Jellyfin plugin repository:** deliver the C# management plugin, dashboard,
-  durable settings, helper supervision and plugin packages. Repository name and
-  location are still to be selected.
+  durable settings, helper supervision and plugin packages in
+  [irctrakz/jellyfin-plugin-wgslirp](https://github.com/irctrakz/jellyfin-plugin-wgslirp).
 
 The Go executable is the permanent networking implementation. There will be no
 C# networking rewrite, shared-library binding, copied Go source or Git submodule
@@ -1888,19 +1888,139 @@ protocol messages, and the UI accurately represents applied state.
 
 Dependencies: W7 and the selected Jellyfin compatibility baseline.
 
-- [ ] Maintain a dependency manifest recording wgslirp release, protocol range,
+- [x] Maintain a dependency manifest recording wgslirp release, protocol range,
   artifact names and checksums.
-- [ ] Download and verify exact artifacts in the plugin release pipeline, then
+- [x] Download and verify exact artifacts in the plugin release pipeline, then
   bundle them so users need neither Go nor a separate wgslirp installation.
-- [ ] Keep persistent state outside versioned executable directories.
-- [ ] Stop the old helper before launching a replacement during upgrades.
-- [ ] Preserve server identity and peer records across upgrades and compatible rollbacks.
-- [ ] Bundle supported platform binaries in the plugin package unless measured
+- [x] Keep persistent state outside versioned executable directories.
+- [x] Stop the old helper before launching a replacement during upgrades.
+- [x] Preserve server identity and peer records across upgrades and compatible rollbacks.
+- [x] Bundle supported platform binaries in the plugin package unless measured
   package size justifies another distribution approach.
-- [ ] Verify clean installation, upgrade and compatible rollback.
+- [x] Verify clean installation, upgrade and compatible rollback.
 
 **Complete when:** packaged installation and upgrade work with pinned helpers
 without losing keys or peer records.
+
+**J6 implementation and acceptance checkpoint (2026-12-07)**
+
+- [x] J5 plugin `a8e3a91` and approval plan `f5b48f8` were committed and pushed
+  before J6 implementation. Use the installed Git Credential Manager for scoped
+  HTTPS pushes; no global Git settings or credentials were exposed/changed.
+- [x] Add `packaging/helper-release.json` as the shared build/runtime dependency
+  manifest, pinning `helper-v0.1.0`, source `969a3c8`, protocol 1, both Linux
+  architectures and archive/executable SHA-256 values. Embed the same pins in
+  runtime discovery; the existing smoke workflow also reads this manifest.
+- [x] Add a standard-library Python package builder/verifier and a build-only
+  GitHub Actions package pipeline. Verify archive hashes, exact regular-file
+  members, executable hashes, SOURCE.json and licenses before bundling. Include
+  required .NET dependencies, Jellyfin 12.4 ABI metadata, both Linux helpers and
+  provenance/checksum sidecars. Exclude unlisted files and secrets. Publish the
+  completed ZIP atomically without overwriting an existing package.
+- [x] Build local test versions `1.0.0.0` and `1.0.1.0`, about 4.1 MB each with
+  both helpers. Windows locked restore/build has zero warnings/errors; protocol,
+  runtime, administrator, 26 dashboard checks and package format/install checks
+  pass. Six Python integrity tests cover corrupt archives/executables, false
+  provenance, unsafe members, missing inputs, overwrite refusal and whole-package
+  checksum coverage. Workflow lint and shell syntax checks pass.
+- [x] Linux passes Python integrity tests, all 26 dashboard checks, full .NET
+  protocol/runtime/admin suites, published-helper smoke, encrypted forwarding and
+  real-helper HTTP acceptance. The package harness verifies actual assembly
+  versions, bundled discovery, one helper per phase, stop/reap before replacement,
+  and install/upgrade/rollback preserving identity, active/revoked assignments,
+  address reservations and intent history. `WGSLIRP_J6_EXIT=0`.
+- [x] Install the produced ZIP in real Jellyfin 12.4 Linux x64 with no old manual
+  plugin files, and confirm active package version `1.0.0.0` and applied/running
+  state. Stop Jellyfin and prove its helper exited before installing `1.0.1.0`;
+  repeat for compatible rollback to `1.0.0.0`. All three phases preserve generation
+  8, settings, public server identity, active/revoked peers, address reservations
+  and intent history. The desired-state and private-identity files have identical
+  SHA-256 values throughout. Actual state lives under the server's DataPath,
+  outside both versioned plugin directories.
+- [x] Final focused Linux checks pass the strengthened complete-file-set assertion,
+  the offline shared helper-fetch command, real package verification and atomic
+  overwrite refusal: `WGSLIRP_J6_FOCUSED_EXIT=0`. These additions do not change
+  product binaries or existing deadlines. Windows package and integrity checks
+  pass again. Keep shell workflow files LF on Windows via `.gitattributes`.
+- [x] Shut down the real Jellyfin fixture with HTTP 204, verify its final helper
+  exited, stop its exact owned VM and remove the disposable credential file.
+  Both automated acceptance VMs powered down; no release or catalog was published.
+- Existing protocol/lifecycle deadlines and the ten-second dashboard poll remain
+  unchanged. Windows validates package format; live package lifecycle acceptance
+  is Linux x64. ARM64 is bundled with the W7-native-accepted helper but actual
+  ARM64 plugin execution belongs to J7. No release/catalog is published by the
+  new workflow. Local test packages have no release provenance commit because
+  J6 is uncommitted; CI records its checkout SHA.
+- Evidence: local `wgslirp-j6/windows-{protocol,admin,dashboard,packages}.log`,
+  `windows-integrity-final.log`, `final-source-inputs.json`,
+  `linux-acceptance-verified.log`, `linux-focused.log`, `linux-focused-inputs.json`,
+  `jellyfin-{install,upgrade,rollback}-{status,plugin}.json`,
+  `jellyfin-{install,upgrade,rollback}-state-hashes.txt`,
+  `jellyfin-{upgrade,rollback}-order.txt`, `jellyfin-package-results.json`,
+  `cleanup-results.json` and package ZIP/SHA-256/JSON sidecars. Fixture bootstrap
+  repairs and an omitted reconciliation in the first
+  package harness were corrected before the successful run; timeouts were not
+  increased. The approved runtime's enable operation intentionally persists
+  intent; the harness must invoke reconciliation before asserting readiness.
+**J6 review fixes and repeat acceptance (2026-12-08)**
+
+- [x] Replace harness-runtime lifecycle acceptance with a fresh assembly load
+  context for each installed ZIP version. Only framework assemblies may fall
+  back to the default context; managed product dependencies come from that ZIP.
+  Run installation, upgrade and compatible rollback through the packaged runtime
+  and protocol assemblies and the extracted pinned Go helper. Check dependency
+  identities/versions and read embedded pins from the packaged runtime itself.
+- [x] Add seven managed-package rejection cases: missing and substituted runtime,
+  protocol and schema dependencies, plus valid managed assembly bytes with stale
+  embedded helper pins. These run on Windows and Linux. The lifecycle phase also
+  asserts that its runtime shares the isolated runner's load context.
+- [x] Verify all helper SOURCE.json fields consistently at archive and ZIP
+  verification, plus provenance sidecar helper release, ordered platforms and
+  nullable full lowercase source SHA. Reject false tags/platforms, reordered
+  platforms, malformed/empty/non-string source commits and mismatched packaged
+  helper source metadata; retain valid local/null and full-SHA build provenance.
+- [x] Rebuild each version before publishing its DLLs. The stronger dependency
+  check exposed stale version metadata in the older upgrade ZIP; regenerated
+  packages now carry matching assembly/dependency versions. Document this build
+  sequence and the isolated acceptance behavior in the plugin README.
+- [x] Windows locked restore/build (zero warnings/errors), protocol/runtime/admin
+  suites, all 26 dashboard checks, all six Python tests with the new negative
+  subcases, and final managed-package regressions pass. Workflow lint and packaging
+  shell syntax pass.
+- [x] Full Linux checks pass: packaging integrity, all 26 dashboard checks,
+  protocol/runtime/admin, published-helper smoke, encrypted forwarding, real-helper
+  administrator APIs and isolated packaged-runtime lifecycle acceptance.
+  `WGSLIRP_J6_EXIT=0`. Final focused Linux acceptance against the final formatted
+  harness also passes: `WGSLIRP_J6_FOCUSED_EXIT=0`; input hashes are retained.
+- [x] Real Jellyfin 12.4.0 Linux x64 passes clean installation of regenerated
+  `1.0.0.0`, upgrade to `1.0.1.0`, and compatible rollback to `1.0.0.0`. Every
+  phase reports Active and applied/running, preserves generation 8, endpoint
+  settings, public identity, active/revoked peer reservations and intent history,
+  and exports the public-key-only template. Desired-state and private-identity
+  files are byte-identical across all three phases. Verify each old server/helper
+  exited before replacing its ZIP; verify final server/helper exit after HTTP 204,
+  stop the exact owned VM and remove its temporary credential file.
+- [x] Compare all 16 immutable installed payload files against the tested upgrade
+  and rollback archives. Jellyfin normalizes `meta.json` itself; independently
+  verify plugin identity/version/status rather than treating that runtime rewrite
+  as immutable archive data. Both automated Linux VMs powered off successfully.
+  Fixture cache capacity and API bootstrap/header handling were corrected before
+  the successful real-server run; product/test deadlines were not increased.
+- Existing runtime/protocol deadlines, dashboard polling and workflow timeouts
+  remain unchanged. Native ARM64 plugin/playback acceptance remains J7.
+- Evidence is retained under local `wgslirp-j6-fixes/`, including Windows logs,
+  `linux-acceptance.log`, `linux-focused.log`, input manifests, both regenerated
+  ZIPs with checksum/provenance sidecars, `jellyfin-{install,upgrade,rollback}-`
+  status/plugin/state-hash evidence, installed payload hashes, replacement-order
+  checks, `jellyfin-package-results.json`, `jellyfin-final-shutdown.txt` and
+  `cleanup-results.json`. Final source and focused Linux input hashes are verified.
+  Changes remain uncommitted for review; no release/catalog was published.
+- [x] Review J6 before starting J7. Approved 2026-12-08 after packaged-runtime,
+  provenance, regression and acceptance-evidence review. J6 is complete. Plugin
+  commit `fd0188c4349b9daa6b171730c07991ed2bb9d455` is pushed on
+  `codex/j1-review-fixes`; commit and push this approval before the coverage audit
+  and J7 implementation. Earlier uncommitted-build notes describe the acceptance
+  runs before this approved checkpoint.
 
 ### J7 — Validate actual Jellyfin behavior on Linux
 
