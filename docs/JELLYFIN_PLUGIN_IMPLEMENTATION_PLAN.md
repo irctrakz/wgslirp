@@ -1512,24 +1512,377 @@ intended Jellyfin service using the documented address and routing model.
 - [x] Review J4 before starting J5. Approved 2026-12-05 after reservation,
   listener-port and deterministic cleanup fixes passed review. J4's import-first
   scope is complete; generated-key provisioning remains explicitly deferred to a
-  Go protocol extension. Commit and push this checkpoint before starting J5.
+  Go protocol extension. Plugin commit `eec938a` and plan commit `4b52251` were
+  pushed and verified remotely before J5 began.
 
 ### J5 — Add the dashboard and administrator API
 
-- [ ] Add enable/disable, endpoint settings, peers, provisioning, revocation,
+- [x] Add enable/disable, endpoint settings, peers, provisioning, revocation,
   connection status and diagnostics.
-- [ ] Enforce administrator authorization in server endpoints, not only the UI.
-- [ ] Omit secrets from normal configuration responses.
-- [ ] Distinguish saved settings from applied settings.
-- [ ] Explain interruptions for restart-required changes and apply them through
+- [x] Enforce administrator authorization in server endpoints, not only the UI.
+- [x] Omit secrets from normal configuration responses.
+- [x] Distinguish saved settings from applied settings.
+- [x] Explain interruptions for restart-required changes and apply them through
   an explicit operation.
-- [ ] Present actionable errors for occupied ports, unsupported architectures,
+- [x] Present actionable errors for occupied ports, unsupported architectures,
   incompatible helpers, permissions and unreachable targets.
-- [ ] Verify non-administrators cannot manage peers or retrieve provisioning
+- [x] Verify non-administrators cannot manage peers or retrieve provisioning
   material and that pending/failed operations are accurately displayed.
 
 **Complete when:** administrators can operate the plugin without inspecting raw
 protocol messages, and the UI accurately represents applied state.
+
+**J5 implementation review checkpoint (2026-12-05)**
+
+- The embedded Jellyfin configuration page provides endpoint editing, explicit
+  apply and enable/disable, public-key import, template export/download,
+  revocation, operation outcomes, observed activity, reconciliation retry and
+  bounded TCP target diagnostics. Form edits remain local until Apply. Both the
+  UI and server require interruption acknowledgement for Apply/enable/disable.
+  The first apply imports a server private key; a blank key on later applies
+  retains its identity. Generated client keys remain outside the pinned helper's
+  import-first scope.
+- All eight `/Wgslirp` routes use the pinned Jellyfin
+  `MediaBrowser.Common.Api.Policies.RequiresElevation` policy. Requests are
+  limited to 16 KiB; successful administrator responses are marked no-store.
+  Status projects only endpoint settings, public assignments, sanitized operation
+  results and observed telemetry. Private keys and secret-file identifiers are
+  omitted. Errors use fixed guidance rather than exception messages, filesystem
+  paths or raw helper output. The dashboard uses text nodes, keeps keys out of
+  browser storage, clears its key field after submission/page exit, and clears
+  exported templates when policy or server identity changes.
+- `GetSnapshotAsync` serializes status with durable mutations and verifies the
+  current helper peer snapshot/session before reporting applied state and live
+  telemetry. Saved and verified applied generations are separate. Saved enabled
+  policy is pending before startup reconciliation. Pending, failed, uncertain and
+  superseded operation outcomes stay visible; counter strings preserve exact
+  values and handshake observations do not imply continuous connectivity.
+- Startup preserves the protocol's safe `address_in_use` and `permission_denied`
+  reasons so the dashboard can give actionable guidance. Discovery errors cover
+  unsupported platforms, missing helpers and incompatible/checksum-mismatched
+  binaries. The target diagnostic connects only to the saved numeric IPv4/TCP
+  destination, has a three-second deadline and sends no application payload.
+  It does not claim to test external UDP publication, TLS or playback.
+- Windows: locked restore and Release build passed with zero warnings/errors.
+  The existing protocol/runtime/durable-state/provisioning suite passed. The new
+  HTTP suite passed anonymous 401 and non-admin 403 checks on every route, with
+  no state reads/side effects before authorization; secret-free success/error
+  responses; required restart confirmation; saved disabled versus pending/applied
+  policy; idempotent import; safe endpoint rejection; identity retention; template
+  export and revoked-export denial; reachable/unreachable target diagnostics;
+  pre-reconciliation startup state; and failed startup reason reporting.
+  Logs: `j5-windows-protocol.log` and `j5-windows-admin.log`.
+- Linux amd64: the complete unprivileged suite passed in the four-vCPU/2-GiB
+  TCG VM, including existing helper smoke, encrypted template TCP/narrow-route
+  acceptance, the new HTTP authorization/state suite, and HTTP apply/enable/
+  import/export/revoke/status/diagnostics against published helper v0.1.0.
+  `j5-admin-linux.log` reports `WGSLIRP_J5_EXIT=0`.
+- The local temporary SDK was incomplete. An isolated SDK 10.0.404 and the Linux
+  ASP.NET runtime 10.0.15 were restored from SHA512-verified official archives.
+  Existing lifecycle/protocol timeout values were not changed. Dashboard
+  JavaScript syntax and `git diff --check` passed. Windows and Linux CI now run
+  the HTTP suite; Linux also requires its published-helper mode. These J5 changes
+  are local and have not yet run in remote CI.
+- The HTTP harness exercises real ASP.NET routing/authorization with a fixture
+  elevation policy under Jellyfin's pinned policy name. An installed Jellyfin
+  server supplies the real elevation handler. Full Jellyfin boot, dashboard
+  browser acceptance in Jellyfin, ARM64 execution and actual media playback were
+  not run at this checkpoint; they remain integration acceptance work.
+**J5 dashboard review fixes and validation (2026-12-05)**
+
+- [x] Support import and revocation on LAN HTTP origins. Use native randomUUID
+  when available and a getRandomValues-based v4 UUID fallback otherwise. These
+  are mutation operation IDs; WireGuard key operations remain in Go. Regressions
+  verify valid/distinct IDs for both actions and stable IDs across lost replies.
+- [x] Parse failed Fetch Response bodies asynchronously. Display the API's
+  structured code/message guidance using text content; empty, malformed,
+  unexpected and network failures keep the safe generic fallback. Legacy
+  responseText failures remain supported. Regressions verify both parsing paths
+  and that markup in a message remains literal text.
+- [x] Invalidate outstanding UI work on page exit. Requests and error parsing
+  check the current view before updating it; stale action cleanup cannot unlock
+  a newer operation. Returning starts a fresh status read even while an old
+  request is pending. Server mutations may complete durably off-page; stale
+  completions cannot trigger follow-up refreshes or restore cleared templates,
+  service URLs, messages or download controls. The server-key field is still
+  cleared on page exit.
+- [x] Add nine executable dashboard regressions under
+  `tests/Wgslirp.Dashboard.Checks/dashboard.test.cjs`. They run the actual HTML
+  script with a small DOM/API boundary and deferred promises, including late
+  exports, status reads, mutations and error parsing across navigation. No
+  elapsed-time sleeps are used. All nine pass on Windows and Linux. A negative
+  run against the preserved pre-fix script failed all three targeted regressions,
+  confirming they catch the original findings (`j5-dashboard-old-negative.log`).
+- [x] Windows locked restore, Release build, protocol/runtime acceptance, J5 HTTP
+  acceptance and dashboard tests passed with zero build warnings/errors.
+  Logs: `j5-fixes-windows-protocol.log`, `j5-fixes-windows-admin.log`, and
+  `j5-fixes-windows-dashboard.log` in the local acceptance workspace.
+- [x] Linux amd64 acceptance passed unprivileged in the existing four-vCPU/2-GiB
+  TCG VM. This included all nine dashboard tests, the full existing .NET suite,
+  helper hello/validate/start/status/stop smoke, encrypted template TCP and narrow
+  routes, J5 HTTP authorization/state checks, and HTTP operations against the
+  published helper. `j5-dashboard-fixes-linux-final.log` reports
+  `WGSLIRP_J5_FIXES_EXIT=0`. The tested plugin assembly, dashboard source and
+  regression script match the current files; the helper matches its pinned
+  released binary digest.
+- The first Linux run stopped before tests because the official glibc Node
+  executable could not launch in the musl VM. The successful run used Node
+  v22.23.5 from the Node project's musl builds, verified against its SHA256
+  manifest. This is test tooling only. Both CI platforms now run the dashboard
+  suite using Node 22. Existing protocol/lifecycle timeouts and the ten-second
+  dashboard polling interval remain unchanged. `git diff --check` passed in both
+  repositories. Remote CI and full dashboard browser acceptance in Jellyfin have
+  not run for these uncommitted fixes.
+**J5 real Jellyfin browser acceptance (2026-12-05)**
+
+- [x] Boot the unchanged plugin in real Jellyfin Server/Web 12.4.0 on Linux
+  amd64-musl, using a disposable VM, data directory and administrator/reader
+  accounts. The server archive came from the official Jellyfin repository;
+  its SHA256 is
+  `3f072c923cf831246edf9336ecd8daee0b425575246e1b2e9d0ac5deb21f2726`.
+  Runtime prerequisites included Alpine fontconfig/fonts and FFmpeg 8.1.4.
+  The server and its standard checks were unchanged. The RAM-backed fixture
+  needed an 8-GiB VM to provide Jellyfin's required filesystem headroom; this
+  is fixture sizing, not a measured plugin memory requirement.
+- [x] Verify real plugin discovery and configuration-page registration, and
+  navigate through Jellyfin's administrator dashboard to the wgslirp page.
+  This used a manual development installation, not a J6 release package.
+- [x] Verify every plugin API route against Jellyfin's real authentication and
+  elevation handler: all eight returned 401 anonymously and 403 to the reader.
+  Ordinary administrator status omitted the fixture private key and secret-file
+  identifiers. The reader browser could not open the administrator page.
+- [x] Exercise the dashboard over a LAN-style HTTP hostname resolving only to
+  loopback. Confirmation errors displayed the structured API guidance. Applying
+  settings showed saved-but-disabled generation 1; enabling showed verified
+  applied generation 2 and the running helper. The target diagnostic reached the
+  actual Jellyfin TCP listener. Client import assigned `10.77.0.2`, and generation
+  4 reported applied. Export displayed the local-key placeholder, current server
+  public key and only `10.77.0.1/32` as AllowedIPs. A conflicting service-address
+  apply was rejected while applied generation 4 remained intact.
+- [x] Verify real page exit/return clears a deliberately populated server-key
+  field and the exported template, disables Download, and reloads current state.
+  Revocation then retained the reserved address, removed export controls and
+  showed its applied intent at generation 6. Disabling ended at generation 7,
+  policy disabled and helper stopped. The rendered page was inspected visually.
+- [x] Fix the browser-discovered Jellyfin component integration gap before
+  claiming a clean acceptance pass. The HTTPS `is="emby-checkbox"` input has
+  raw label text instead of the child `<span>` expected by Jellyfin 12.4.
+  Its attachedCallback calls `querySelector("span").classList` and throws
+  `TypeError: Cannot read properties of null (reading 'classList')`. This was
+  reproduced on a fresh page load; the matching served bundle identifies the
+  failing call at offset 197642. The exception interrupts subsequent custom
+  element upgrades, leaving later inputs/buttons with native, inconsistent
+  styling. The small DOM regression harness does not load Jellyfin's real
+  components, so it cannot catch this integration failure. No product code was
+  changed during this verification run.
+- [ ] Confirm an actual downloaded template file. The correct template was
+  displayed and the Download button activated, but the in-app browser's download
+  event did not complete verification. Treat this as unverified, not as a
+  demonstrated product defect or a passing download check.
+- Evidence is recorded in the local `wgslirp-j5-browser` acceptance workspace:
+  `acceptance-inputs.json`, `real-server-api-results.json`,
+  `browser-acceptance-results.json` and `jellyfin-browser-final-vm.log`.
+  The isolated server/VM were stopped and disposable credentials removed. Normal
+  Jellyfin services/data were untouched. Media playback, ARM64 and other browser
+  engines remain outside this browser run. J6 has not started.
+
+**J5 checkbox fix, presentation and repeat acceptance (2026-12-05)**
+
+- [x] Supply the child text span required by both native Jellyfin checkbox
+  components. Add a regression for the external markup contract; removing the
+  HTTPS span in a temporary negative-control copy makes that test fail.
+- [x] Refine the dashboard with scoped styling, consistent native controls,
+  grouped endpoint fields, clear saved/applied/helper summaries, responsive
+  client rows, empty states, restrained destructive actions and expandable
+  technical details. Preserve form edits and action feedback during background
+  polling. Keep the existing ten-second polling interval and all test timeouts.
+- [x] Keep the downloaded template's Blob URL valid until replacement or page
+  exit, attach its temporary download anchor to the document, and release both
+  correctly. Regressions verify the exact bytes, filename, repeat downloads,
+  replacement/exit cleanup and quiet polling. Dashboard checks now pass 12/12.
+- [x] Windows: locked restore, Release build (zero warnings/errors), protocol,
+  runtime and administrator checks, plus all 12 dashboard checks passed.
+- [x] Linux: all 12 dashboard checks, protocol/runtime/durability/provisioning,
+  administrator checks and published-helper smoke/HTTP/encrypted-template
+  acceptance passed; `WGSLIRP_J5_UI_EXIT=0`. Existing bounds were unchanged.
+- [x] Boot the new build in a fresh real Jellyfin 12.4.0 Linux fixture. All eight
+  routes again returned anonymous 401 and reader 403. On the LAN-style HTTP
+  browser origin, both checkboxes toggled, confirmation guidance displayed,
+  settings applied, helper started, client import/export succeeded, the saved
+  TCP probe reached Jellyfin, revocation applied and disable stopped the helper.
+  Page exit/return cleared the server-key field and template and disabled
+  Download. No JavaScript errors were captured. Desktop (1280x900) and narrow
+  (390x844) visual inspection confirmed native component styling, readable
+  grouping and responsive client rows without horizontal content overflow.
+- [x] Resolve the earlier actual browser download acceptance gap (see the final
+  QR/download follow-up below). At this earlier checkpoint the revised button was
+  clicked with the correct displayed template, but the in-app browser's download
+  event timed out after ten seconds. A native Chrome fallback could not attach
+  because its existing window was minimized. This is an acceptance limitation,
+  not evidence of a successful download or a confirmed product defect. The
+  exact-byte Blob/filename/lifetime regression passed on Windows and Linux.
+- Evidence: local `wgslirp-j1-linux/j5-ui-windows-{protocol,admin,dashboard}.log`,
+  `j5-ui-checkbox-negative.log`, `j5-ui-linux.log`; local `wgslirp-j5-browser/`
+  `ui-auth-results.json`, `ui-browser-results.json`, `ui-acceptance-inputs.json`
+  and `jellyfin-browser-ui-vm.log`. The earlier checkbox finding above records
+  the original failure; this checkpoint records its verified resolution.
+  The repeated fixture shut down via HTTP 204, its owned VM stopped and its
+  disposable credential file was removed. `git diff --check` passed in both
+  repositories. J5 remains pending review; J6 has not started.
+
+**J5 polling, mobile layout and one-time client QR follow-up (2026-12-05)**
+
+- [x] Prevent silent action loss during polling with a native disabled fieldset
+  and visible refresh status. Restore controls on success/failure; stale replies
+  cannot unlock a newer page. Both regressions passed; removing locking caused
+  the negative control to fail. The existing ten-second poll interval and test
+  timeouts are unchanged.
+- [x] Stack paired fields and status summaries on narrow screens, and place
+  HTTPS help below its checkbox. Real Jellyfin inspection and saved desktop /
+  mobile screenshots passed in the polling checkpoint. Windows and Linux checks
+  passed 14 dashboard tests and all .NET suites, including Linux helper smoke.
+- [x] Finish cleanup left by the interrupted browser run: System/Shutdown
+  returned HTTP 204, the exact owned VM stopped, and its two disposable
+  credential files were removed. No normal Jellyfin installation was changed.
+- [x] Add the user-requested browser-local client key generation and one-time
+  private QR dialog. Only the public key goes through existing administrator
+  import/export APIs. Closing or leaving clears the QR image and private byte
+  buffer; the durable public peer remains available for revocation. Explain that
+  closing loses the code and private configuration and it cannot be shown again.
+  Bundle pinned TweetNaCl and QR libraries locally with provenance and licenses.
+- [x] Initial QR regressions passed: RFC 7748 key derivation, secure-randomness
+  failure, public-only API requests, close during authorization, navigation / late
+  replies and failed setup. Dashboard suite now has 19 passing tests.
+- [x] Verify standard ES-module loading (Jellyfin 12 has no global AMD loader),
+  secure random key generation and QR rendering. Independently decode a full
+  generated WireGuard configuration with ZXing 3.2.1 and compare exact bytes.
+  Preserve dependency licenses and source hashes in THIRD_PARTY_NOTICES.md.
+- [x] Updated Windows Release build and protocol/runtime/admin suites passed;
+  dashboard suite passed 19/19. Ordinary downloads now use a native download
+  link to the current Blob URL, with the same replacement/navigation cleanup.
+- [x] Verify the one-time QR in real Jellyfin 12.4: the local ES module loads,
+  generation authorizes a public peer, and closing/reopening or Escape discards
+  the QR image. Independently decode the actual browser-generated GIF with
+  ZXing and derive its X25519 public key with Node's crypto implementation:
+  it matches the authorized peer. Check the address, server key, endpoint and
+  narrow /32 route; the client private key is absent from the status response.
+  This checks the QR payload, not scanning with a physical WireGuard client.
+- [x] Verify an actual template file using supported native Chrome UI and its
+  Save dialog on the fixture's loopback origin. The downloaded file is exactly
+  231 bytes and matches the expected placeholder template, SHA-256
+  `137075504552db64857ed271e88728caf042c1bfc82d377c1451f4a00c4b278f`.
+  Chrome blocked the LAN-style HTTP alias as an insecure download; no browser
+  warning was bypassed. In-app download capture still timed out at ten seconds.
+  Loopback acceptance resolves the file-download evidence gap, while plain LAN
+  HTTP remains subject to browser download protections.
+- [x] Suspend background polling while the QR dialog is open so a poll cannot
+  silently occupy its action guard. Add a regression for suspension/resumption;
+  retain the ten-second interval and every existing check/lifecycle timeout.
+  Final Windows Release build has zero warnings/errors; protocol/runtime and
+  administrator suites pass, and the dashboard suite passes 20/20.
+  A disposable negative control with the old guard fails the new regression.
+- [x] Final Linux run passes the same 20 dashboard checks, full protocol/runtime
+  and administrator suites, published-helper lifecycle/smoke checks, encrypted
+  template forwarding and real-helper HTTP administrator acceptance.
+  `WGSLIRP_J5_UI_EXIT=0`; the VM powered down. Existing timeouts are unchanged.
+- [x] Revoke the disposable generated peer, receive HTTP 204 from fixture
+  shutdown, stop its exact owned VM and close acceptance browsers. Remove the
+  disposable credentials, private QR image/configuration test files and the
+  blocked partial download. No normal Jellyfin installation was changed.
+- Evidence: local `wgslirp-j1-linux/j5-qr-complete-windows-{protocol,admin,dashboard}.log`,
+  `j5-qr-complete-linux.log`; `wgslirp-j5-browser/qr-acceptance-inputs.json`,
+  `qr-final-automated-inputs.json`, `qr-poll-negative.log`,
+  `qr-browser-results.json`, `qr-cleanup-results.json` and
+  `jellyfin-qr-esm-vm.log`. The browser evidence precedes the final one-condition
+  polling guard; that guard is covered by the final automated regression.
+  Saved desktop/mobile page and private-key-warning screenshots are under the
+  local `j5-review/` evidence directory; no private QR is included.
+- [x] Review J5 before starting J6. Approved 2026-12-07 after native Chrome
+  cached-page navigation, private QR cleanup, fresh status restoration and exact
+  template-download acceptance. Commit and push this approved baseline before J6.
+
+**J5 native lifecycle and download review fixes (2026-12-07)**
+
+- [x] Share cleanup between Jellyfin page navigation and native window
+  `pagehide`: discard the private QR, wipe retained key bytes, clear the server
+  key field, revoke template URLs, stop polling and invalidate pending replies.
+  On persisted window `pageshow`, request fresh status without restoring secrets.
+  Detach the native listeners when navigating away within Jellyfin so a hidden
+  plugin page cannot reactivate during another page's cache restoration.
+- [x] Explicitly remove the native download anchor's href, keyboard focus and
+  enabled presentation while busy, and guard its click independently of the
+  disabled fieldset. Restore an existing export after a read-only action; discard
+  exports before policy-changing requests, including when their replies are lost.
+- [x] Add six dashboard regressions covering displayed QR cache restoration,
+  pending import/configuration key wiping and late replies, listener teardown,
+  cached export completion, native anchor clicks during polling success/failure,
+  and pre-dispatch invalidation for apply/enable/import/revoke/reconcile.
+  The harness now models anchors ignoring `disabled` and honors preventDefault.
+  Five targeted regressions fail against the pre-fix accepted fixture resource.
+- [x] Windows Release build passes with zero warnings/errors; all protocol,
+  runtime and administrator checks pass, and dashboard checks pass 26/26.
+- [x] Linux passes 26/26 dashboard checks, full protocol/runtime and administrator
+  suites, pinned-helper smoke/lifecycle checks, encrypted template forwarding
+  and real-helper administrator acceptance. `WGSLIRP_J5_UI_EXIT=0`; the VM
+  powered down and was reaped. Windows administrator fixture directories are
+  absent; the previous browser fixture's private artifacts remain removed.
+  Existing test/lifecycle timeouts and the ten-second poll interval are unchanged:
+  the Linux init commands, protocol/runtime/helper inputs and administrator
+  check binary match the previous fixture byte for byte. Both repositories pass
+  `git diff --check`.
+- Evidence: local `wgslirp-j1-linux/j5-lifecycle-download-windows-*.log`,
+  `j5-lifecycle-download-linux.log`, `j5-lifecycle-download-inputs.json`,
+  `j5-lifecycle-download-timeouts.json`, `j5-lifecycle-download-cleanup.json`;
+  local `wgslirp-j5-browser/`
+  `j5-lifecycle-download-negative.log`. The new native lifecycle paths have
+  deterministic event regressions; full browser cache navigation has not been
+  repeated at this checkpoint. Prior real Jellyfin QR/download evidence remains
+  recorded above. Changes remain uncommitted for review; J6 has not started.
+
+**J5 real browser cache acceptance (2026-12-07)**
+
+- [x] Resolve the preceding full-browser cache-navigation acceptance gap using
+  real Jellyfin 12.4 Linux amd64-musl and native Chrome in an isolated Incognito
+  window on loopback. The reviewed plugin DLL hashes are unchanged. Add only a
+  fixture-local web console probe for native lifecycle events and an inert
+  navigation target; neither is part of the plugin or its release artifacts.
+- [x] Generate and display a private client QR, navigate to a different document,
+  then use browser Back. Chrome reports native `pageshow.persisted=true`, proving
+  an actual cached document restoration. The QR image and dialog are absent on
+  restoration. Change the disposable helper to disabled while the browser is
+  away; the restored page fetches generation 11 and shows disabled/stopped,
+  demonstrating a fresh status read rather than the previous running snapshot.
+- [x] Export a template, navigate away and Back, then repeat Forward/Back.
+  Native cache-restoration events remain persisted; the textarea is empty and
+  Download has no enabled link after restoration. Re-export from the restored
+  page and save through Chrome's native Save dialog. The 231-byte file matches
+  the current server template exactly, with the private-key placeholder and
+  narrow route preserved. SHA-256:
+  `ec1286af398ea880edafa5246fca0f8beb0dfb756080c2b90b956679caa40a1c`.
+- [x] Keep existing timeouts and the ten-second poll interval unchanged. The
+  in-app browser control used a cold reload (`persisted=false`) and returned to
+  sign-in; it is not counted as cache acceptance. All 26 dashboard regressions
+  pass again. No plugin implementation changes were needed for this acceptance.
+- [x] Revoke both disposable generated QR peers, shut down Jellyfin with HTTP
+  204, stop the exact owned VM, close the isolated Chrome window and remove its
+  disposable credential file. No private QR image/configuration was saved in
+  this run. The saved download contains only the ordinary placeholder template.
+- Evidence: local `wgslirp-j5-browser/cache-review-{inputs,results,cleanup}.json`,
+  `cache-native-qr-console.txt`, `cache-native-restored-state.txt`,
+  `cache-native-export-before.txt`, `cache-native-template-{restored,console}.txt`,
+  `cache-iab-probe.json`, `cache-restored-client.conf` and
+  `jellyfin-cache-review-vm.log`. The console captures include native persisted
+  restoration events with QR/dialog/template absent; fixture probe observations
+  at pagehide can precede the plugin listener and are not used as cleanup proof.
+  Plan changes remain uncommitted for review. J6 has not started.
+
+**J5 approval (2026-12-07)**
+
+- [x] J5 is complete and approved, including the dashboard/API, one-time QR flow,
+  Windows/Linux checks and real Jellyfin cached-page/download acceptance.
+- [x] Commit and push the approved plugin baseline as `a8e3a91` on
+  `codex/j1-review-fixes`. Commit and push this approval checkpoint on
+  `codex/jellyfin-integration` before beginning J6 implementation.
 
 ### J6 — Package the plugin with pinned helpers
 
