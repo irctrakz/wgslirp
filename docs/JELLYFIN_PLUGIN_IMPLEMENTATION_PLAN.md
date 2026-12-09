@@ -2024,15 +2024,127 @@ without losing keys or peer records.
 
 ### J7 — Validate actual Jellyfin behavior on Linux
 
-- [ ] Test native Linux and a selected Jellyfin container deployment.
-- [ ] Validate direct play, transcoding, seeking, long streams, concurrent peers,
+**Coverage checkpoint and J7 start (2026-12-08)**
+
+- [x] Complete and push J6 first: plugin `fd0188c`, approval/plan `103f640`.
+- [x] Audit observable test coverage across protocol, supervision, durability,
+  administration, dashboard/QR, packaging and encrypted forwarding. Record the
+  matrix in plugin `docs/TEST_COVERAGE.md`; no line-coverage percentage is claimed.
+- [x] Close concrete pre-J7 gaps at plugin `989a88d`: reject typed SOURCE.json
+  mismatches (`true`/`1.0` previously compared equal to integer `1`), add missing,
+  extra, traversal, duplicate, symlink and oversized ZIP regressions, and share
+  their real offline package fixture. Seven Python tests pass. Windows/Linux
+  suites and packaged-runtime install/upgrade/rollback workflows both pass:
+  runs `48188144429` and `48188144364`. Existing deadlines remain unchanged.
+- [x] Implement repeatable media/API acceptance through actual encrypted peers
+  on native Linux x64/ARM64 runners, for host-process and pinned-image container
+  deployments. Run the host process directly from the same official image's
+  extracted Jellyfin binary/web assets, outside the container; verify native
+  runner and image architecture. Keep synthetic duration and soak limits explicit.
+
+**J7 implementation and acceptance checkpoint (2026-12-08)**
+
+- [x] Add a native x64/ARM64, host-process/container four-job matrix with pinned
+  official Jellyfin 12.4 images. Package and verify the current plugin checkout
+  with the unchanged released Go helper, then import real generated client keys
+  through the installed administrator API. No helper/core rewrite or release.
+- [x] Extend only the Go acceptance client with a fixed-destination encrypted
+  HTTP/WebSocket proxy, bidirectional UDP packet-loss controls and idle-connection
+  cleanup. Add Go regressions for loss/restoration and fixed upstream/header
+  handling. Keep the existing echo mode and its deadlines unchanged.
+- [x] Fix a real ARM64 portability defect found by native acceptance: Linux
+  `O_DIRECTORY` is `0x10000` on x64 but `0x4000` on ARM64. Replace the hard-coded
+  flag with libc `opendir`/`dirfd`/`fsync`/`closedir`, preserving directory-only
+  validation and fail-closed durability. Native regressions synchronize an actual
+  directory and reject regular/missing paths. Add ARM64 to the full shared runtime
+  CI matrix and select its matching helper for smoke tests.
+- [x] Add assertion regressions that reject false denial, full-length interrupted
+  streams, timeout-only revocation proof, incorrect WebSocket accept hashes,
+  cleanup failures reported as passing evidence, unrelated PID-zero processes and
+  redirects outside the virtual origin/base path. Thirteen Python tests pass
+  locally; existing Windows/Linux/runtime and workflow timeouts are unchanged.
+- [x] Confirm the connection-classification boundary in all four deployments:
+  Jellyfin sees `127.0.0.1`; a user whose persisted remote-access permission is
+  disabled can authenticate through the helper, and its persisted 100 kbit/s remote
+  cap does not prevent direct play of the higher-bitrate fixture. These tunnels
+  must be treated as local Jellyfin access; original per-peer IP attribution and
+  remote-only restrictions are not provided by this opaque TCP bridge.
+- [x] Document native/container reproduction, explicit UDP publishing, namespace
+  addresses, executable storage, persistent state, virtual URLs and measured test
+  scope in plugin `docs/LINUX_ACCEPTANCE.md` and `docs/TEST_COVERAGE.md`.
+- Fixture corrections: private client files use Python's supported exclusive-open
+  API; native Ubuntu uses normal ICU globalization; WebSockets use Jellyfin's
+  supported Authorization header; relative redirects resolve against the virtual
+  origin. Run quick lifecycle/base-path checks before the 120-second stream.
+- Revocation cannot promise client EOF after the WireGuard key is removed. Require
+  an applied acknowledgement, reconciled policy and closure of the exact helper-
+  owned host TCP socket inodes before accepting a truncated client stall. Check
+  unaffected-peer playback and denied reconnects independently. A helper crash
+  similarly requires the old process to be reaped. Existing read deadlines remain
+  unchanged; already-buffered client content cannot be recalled.
+- [x] Final tested commit `2cb5b514e4dad0e24cb0cd5cd0d4399a45f24680` passes the
+  [four-job native playback matrix](https://github.com/irctrakz/jellyfin-plugin-wgslirp/actions/runs/48195588549),
+  [Windows/Linux x64/ARM64 suites](https://github.com/irctrakz/jellyfin-plugin-wgslirp/actions/runs/48195588260)
+  and [packaged lifecycle gate](https://github.com/irctrakz/jellyfin-plugin-wgslirp/actions/runs/48195588248).
+  A preceding four-job run at `eaa56bc` also passed the same acceptance code.
+  Native media acceptance now runs on relevant source/package pushes and pull
+  requests, including after merge; checkout credentials are not persisted.
+- [x] Download and verify all five GitHub artifact ZIP digests; compare all four
+  result JSON files with their job logs and verify their commit/image pins,
+  passed assertions, same-helper host cleanup, 120-second duration and cleanup.
+  All four deployments tested the exact package-workflow ZIP, SHA-256
+  `97cedc4981318f4bd66737f87ef5c90ca87188b5acd3995bf6442286b67e2e11`.
+  Its archive and provenance sidecars also pass the current verifier with source
+  commit `2cb5b51`. Durable sanitized evidence lives in plugin
+  `docs/acceptance/J7-2026-12-08.json`, with readable results in
+  `docs/LINUX_ACCEPTANCE.md`.
+- [x] Verify complete private fixture deletion and owned helper/server/container
+  shutdown in all four successful jobs. No plugin release/catalog was published.
+- [x] Push the tested implementation/CI checkpoint `2cb5b51` and subsequent
+  documentation/evidence-only commit `bad53ef` to `codex/j1-review-fixes`.
+  The latter changes no implementation, tests or workflow files; evidence remains
+  bound to the exact tested commit and package above. J6 approval was pushed in
+  both repositories before this work began. Checkpoint dates use Los Angeles time;
+  linked Actions timestamps are UTC.
+
+| Architecture | Deployment | Stream (s) | Read (MiB) | Peak helper RSS (MiB) | 1 MiB range during transcode (ms) |
+| --- | --- | ---: | ---: | ---: | ---: |
+| amd64 | native process | 120.060 | 34.34 | 60.89 | 71.8 |
+| amd64 | container | 120.044 | 29.78 | 44.89 | 118.7 |
+| arm64 | native process | 120.074 | 33.66 | 62.84 | 77.6 |
+| arm64 | container | 120.108 | 29.81 | 44.41 | 109.6 |
+
+These are paced synthetic H.264/AAC observations on hosted Ubuntu runners, not
+throughput ceilings, whole-server RSS or multi-hour soak results. Both native
+architectures decoded direct-play and software-transcoded samples; all four jobs
+passed seeks, concurrent peers, WebSocket ping/pong, UDP interruption/restoration,
+acknowledged live revocation with kernel host-socket closure, denied reconnect,
+unaffected-peer playback and crash recovery without restoring the revoked peer.
+After a base-URL restart, media/WebSockets and the resolved relative redirect
+`jellyfin/web/` work and the web client returns successfully. Full-policy readiness
+after the applied mutation acknowledgement is awaited on the same helper within
+the existing 15-second reconciliation budget, after checking host-socket cleanup.
+
+Observed `LocalAddress` is `http://127.0.0.1:8096/jellyfin`, not the remote virtual
+URL. Configure clients with the virtual service address; automatic discovery or
+advertised-address rewriting is not provided. Treat connections as local Jellyfin
+access: remote-only user permission/bitrate enforcement is not a protection here.
+Browser/player UI, other codecs, HDR/subtitles, hardware transcoding, high peer
+counts and prolonged soaks are outside this measured baseline. Review these limits
+before any release decision. Existing product, protocol, UI and workflow deadlines
+are unchanged. J7 implementation/acceptance is ready for review, not yet approved.
+
+- [ ] Review J7 before starting J8. J8 has not started.
+
+- [x] Test native Linux and a selected Jellyfin container deployment.
+- [x] Validate direct play, transcoding, seeking, long streams, concurrent peers,
   network interruption, helper recovery and revocation during playback.
-- [ ] Determine how Jellyfin classifies helper-originated connections and verify
+- [x] Determine how Jellyfin classifies helper-originated connections and verify
   remote-access and bitrate restrictions.
-- [ ] Test WebSockets, redirects, base URLs and advertised addresses.
-- [ ] Measure resource contention while Jellyfin transcodes.
-- [ ] Document UDP port publication and executable-storage requirements for containers.
-- [ ] Record supported behavior and measured limits on Linux x64 and ARM64.
+- [x] Test WebSockets, redirects, base URLs and advertised addresses.
+- [x] Measure resource contention while Jellyfin transcodes.
+- [x] Document UDP port publication and executable-storage requirements for containers.
+- [x] Record supported behavior and measured limits on Linux x64 and ARM64.
 
 Socket bridging hides the original client IP. Resolve the connection-classification
 behavior during the early vertical slice; per-peer IP attribution is a separate
