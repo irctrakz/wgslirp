@@ -2154,6 +2154,64 @@ unpublished container UDP port or add NAT traversal by itself.
 **Complete when:** both Linux architectures pass actual plugin/playback acceptance,
 with connection-classification and deployment limitations documented.
 
+**JellyGuard branding checkpoint (2026-12-10)**
+
+- [x] Rename the plugin's Jellyfin display name, configuration-menu label,
+  dashboard title/heading/accessibility label and package name to `JellyGuard`.
+  Name ordinary template downloads `jellyguard-client.conf` and update their
+  existing behavior checks. Keep the plugin GUID, configuration-page identifiers,
+  assembly names, API routes and durable state location stable.
+- [x] Local Release build has zero warnings/errors; all 26 dashboard checks,
+  13 Python checks and administrator HTTP checks pass. Build and verify an actual
+  offline ZIP whose metadata names `JellyGuard`. Existing timeouts are unchanged.
+  At this checkpoint the branding changes were uncommitted and full native media
+  evidence covered the pre-branding commit. The subsequent review-fix checkpoint
+  below records committed branding and native acceptance. J7 approval is still
+  pending and J8 implementation has not started.
+
+**J7 review fixes and JellyGuard acceptance (2026-12-10)**
+
+- [x] Fix both J7 review findings on `codex/j1-review-fixes`: use encrypted
+  denied-reconnect probes after helper recovery and Jellyfin/base-URL restart,
+  paired with active-peer playback and working client control channels. Flush
+  idle connections before probing and update both clients' base paths.
+- [x] Own every client process before reading readiness; use `ExitStack` to attempt
+  every client/server cleanup despite individual failures. Reap the child even
+  when closing stdin fails, and close stdout after wait/kill failures.
+- [x] Add regressions for successful/unrelated HTTP responses, failed active-peer
+  playback, failed control channels, readiness failure, forced child reaping and
+  broken stdin cleanup. All 15 Python checks and 26 dashboard checks pass locally.
+- [x] Commit and push the fixes plus JellyGuard branding as plugin `bdbba86`.
+  The local Windows Release build passes with zero warnings/errors; protocol,
+  lifecycle, durability, provisioning and administrator HTTP checks pass.
+- [x] Extend real Jellyfin acceptance to check the installed JellyGuard name,
+  stable GUID/XML configuration filename, menu label, dashboard title and ordinary
+  template filename before and after restart. Existing product/test/workflow
+  timeouts remain unchanged, including the 120-second paced-stream baseline.
+- [x] Record passing [Windows/Linux x64/ARM64 suites](https://github.com/irctrakz/jellyfin-plugin-wgslirp/actions/runs/48665783126),
+  [package install/upgrade/rollback](https://github.com/irctrakz/jellyfin-plugin-wgslirp/actions/runs/48665783246)
+  and all four [native Jellyfin configurations](https://github.com/irctrakz/jellyfin-plugin-wgslirp/actions/runs/48665783119)
+  at `bdbba868e8b0f118be656ac42fb4dab8f43d222f`. Each verifies both restart-denial
+  probes, JellyGuard before/after restart, media behavior, owned process shutdown
+  and private fixture deletion. Paced stream durations are 120.005–120.113 seconds.
+- [x] Download and verify all six artifact hashes, including the failed first
+  attempt; compare all five media results with their exact job-log JSON. All four
+  passing deployments match the package-workflow ZIP, SHA-256
+  `f12381186406f54c45da8e9d22804b611668a9d954e2913271cf126735a3a419`.
+  Archive/provenance sidecars verify that same source commit, JellyGuard metadata
+  and unchanged plugin identity. Save sanitized results/attempts in plugin
+  `docs/acceptance/J7-2026-12-10.json` and summarize in `docs/LINUX_ACCEPTANCE.md`.
+- [x] Commit and push documentation/evidence-only plugin `3238cf1`; this changes
+  no implementation, tests or workflow files. Native evidence remains bound to
+  tested implementation/branding commit `bdbba86` rather than the later docs commit.
+- ARM64 native initially completed all playback, restart-denial and branding
+  assertions but failed final graceful Jellyfin shutdown at the unchanged
+  25-second bound. Its owned process group was killed and the result remains
+  recorded as failure. A failed-job-only retry at the identical commit passes,
+  including graceful cleanup. The other three configurations pass first attempt.
+  No deadline was relaxed; no release/catalog was published.
+- [ ] Review these J7 fixes before starting J8. J8 has not started.
+
 ### J8 — Complete the cross-platform deliverable
 
 - [ ] Confirm the final OS/architecture support matrix. Initial candidates are
