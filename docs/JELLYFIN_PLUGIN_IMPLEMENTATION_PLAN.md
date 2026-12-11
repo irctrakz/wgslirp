@@ -2210,7 +2210,9 @@ with connection-classification and deployment limitations documented.
   recorded as failure. A failed-job-only retry at the identical commit passes,
   including graceful cleanup. The other three configurations pass first attempt.
   No deadline was relaxed; no release/catalog was published.
-- [ ] Review these J7 fixes before starting J8. J8 has not started.
+- [x] J7 and JellyGuard rename approved on 2026-12-11. The accepted implementation
+  is `bdbba86`, with evidence-only `3238cf1`; the original ARM64 shutdown timeout
+  remains documented alongside its same-commit passing retry. J7 is complete.
 
 ### J8 — Complete the cross-platform deliverable
 
@@ -2240,7 +2242,8 @@ a cross-compiled binary alone does not complete platform support.
   to both repositories.
 - [ ] Vertical slice accepted, including an early decision on Jellyfin connection classification.
 - [ ] Managed access accepted, including crash reconciliation and live revocation.
-- [ ] Linux release accepted on x64 and ARM64.
+- [x] Linux implementation/package acceptance approved on x64 and ARM64 through J7;
+  plugin publication remains a separate decision.
 - [ ] Cross-platform release accepted on every advertised target.
 
 Make the vertical slice the first integration milestone, before dashboard polish.
