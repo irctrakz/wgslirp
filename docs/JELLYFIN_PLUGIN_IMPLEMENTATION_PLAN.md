@@ -2292,6 +2292,48 @@ a cross-compiled binary alone does not complete platform support.
   install/upgrade/rollback, downloaded signing/quarantine policy and real Jellyfin
   media acceptance before marking J8 or cross-platform delivery complete.
 
+**J8 macOS stdout review fix (2026-12-11)**
+
+- [x] Add real inherited stdout subprocess-pipe regressions for Darwin, using
+  plugin-owned Go tests in an isolated copy of the unchanged pinned source. Fill the
+  actual macOS pipe down to byte-level EAGAIN without Linux-only capacity APIs.
+- [x] Cover cancellation after observed EAGAIN before any bytes, cancellation after
+  the actual LF, partial-frame cancellation/retirement and the existing five-second
+  write timeout. Verify exact diagnostic delivery only at valid frame boundaries;
+  verify partial-frame EOF before the child exits and reject later diagnostics.
+- [x] Gate native macOS evidence on explicit Go JSON pass events for all four
+  subcases and the parent test; missing/skipped tests cannot count as success.
+  Record the test hash and recheck that the helper checkout stays clean.
+  Add evidence regressions; all 19 Python checks pass locally.
+- [x] Commit and push plugin `a2a4947` on the review branch. Keep the production
+  helper source/version/pins and all existing timeouts unchanged: five-second
+  writes, ten-second child bounds, nine-second reads, 90-second Go suites and
+  ten-minute native jobs. No release publication or J8 completion.
+- The initial test-only overlay exposed a Go 1.23 vet limitation for virtual added
+  files; it fails before native pipe execution and does not count as acceptance.
+  Replace it in `9579e45` with an isolated temporary copy excluding `.git`, retain
+  default vet, and add tests proving source preservation and temporary-copy cleanup.
+- [x] Tested plugin `9579e45175a72dac17f21c5583340eebd324b56e` passes the
+  [five-platform native gate](https://github.com/irctrakz/jellyfin-plugin-wgslirp/actions/runs/48849198549),
+  [Windows/Linux suites](https://github.com/irctrakz/jellyfin-plugin-wgslirp/actions/runs/48849198473)
+  and [package lifecycle](https://github.com/irctrakz/jellyfin-plugin-wgslirp/actions/runs/48849200096).
+  Both macOS architectures explicitly pass zero-bytes, after-LF, partial-frame
+  and timeout cases plus their parent Go test. The real write-timeout case measures
+  5.02 seconds on x64 and 5.01 seconds on ARM64, within the unchanged bounds.
+- [x] Download and verify six artifact hashes; match five native result JSON files
+  and macOS Go case events with job logs. The fixture SHA-256 is
+  `a1e63f6f47a7d45611d9a3f6bfc4212b77dd84dbd30fcb4df4907a64352d0328`.
+  All five production helper binary hashes match the prior J8 checkpoint; no
+  implementation or release pin changes. The Linux-only ZIP, per-file checksums
+  and provenance verify against source `9579e45`, SHA-256
+  `2bf0a60a021af5ee9753fdb1cce3cc5f41a053a5104b2768ae8e6538084fa015`.
+  Save sanitized evidence in plugin
+  `docs/acceptance/J8-MACOS-STDOUT-2026-12-11.json`, with readable scope/results in
+  `docs/CROSS_PLATFORM_ACCEPTANCE.md`. All 19 Python and 26 dashboard checks pass.
+- [x] Commit and push evidence-only plugin `8ea363b`; no implementation, test or
+  workflow changes follow tested `9579e45`. Preserve exact tested commit attribution.
+- [ ] Review this fix before proceeding; J8 remains in progress.
+
 ## Coordinated delivery checkpoints
 
 | Checkpoint | Required work | Result |
