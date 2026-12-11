@@ -2134,7 +2134,8 @@ counts and prolonged soaks are outside this measured baseline. Review these limi
 before any release decision. Existing product, protocol, UI and workflow deadlines
 are unchanged. J7 implementation/acceptance is ready for review, not yet approved.
 
-- [ ] Review J7 before starting J8. J8 has not started.
+- [x] Review J7 before starting J8: approved on 2026-12-11 and approval pushed
+  before the J8 implementation checkpoint below.
 
 - [x] Test native Linux and a selected Jellyfin container deployment.
 - [x] Validate direct play, transcoding, seeking, long streams, concurrent peers,
@@ -2216,8 +2217,9 @@ with connection-classification and deployment limitations documented.
 
 ### J8 — Complete the cross-platform deliverable
 
-- [ ] Confirm the final OS/architecture support matrix. Initial candidates are
-  Linux x64/ARM64, Windows x64 and macOS ARM64/x64.
+- [x] Select the implementation/acceptance matrix: Linux x64/ARM64, Windows x64
+  and macOS ARM64/x64. Native candidate execution does not yet advertise a final
+  release on an unaccepted platform; Windows ARM64 and other targets are rejected.
 - [ ] Add platform executable selection, permissions, termination and packaging
   using the same protocol and supervision model.
 - [ ] Address signing or execution-policy requirements in distribution where applicable.
@@ -2227,6 +2229,68 @@ with connection-classification and deployment limitations documented.
 
 **Complete when:** every advertised platform passes native acceptance. Producing
 a cross-compiled binary alone does not complete platform support.
+
+**J8 implementation checkpoint (2026-12-11, in progress)**
+
+- [x] Commit and push J7 approval before J8: plugin `5c8a301`, plan `b6f34f8`.
+- [x] Implement native executable naming, including `.exe` on Windows; validate
+  selected targets before development-path or bundle resolution. Keep ordinary
+  launch fail-closed against embedded binary pins. Published Linux pins unchanged.
+- [x] Generalize archive/package validation to the five selected targets, retaining
+  mandatory Linux entries, unique targets, exact native names, checksums/provenance
+  and member allowlists. Add synthetic five-target packaging and substitution
+  regressions; use native names in packaged lifecycle acceptance.
+- [x] Run real directory fsync and invalid-path regressions on macOS; retain Linux
+  semantics and existing Windows ACL/file-flush/rename behavior. Do not claim POSIX
+  directory-fsync power-loss guarantees for Windows.
+- [x] Add native five-runner candidate acceptance from the exact released Go source
+  commit, checking clean source and actual Go/runner architecture. Run Go helper
+  process/pipe tests, all C# lifecycle/policy/administrator checks and generated
+  client encrypted TCP. Explicitly label these as candidate, not release/playback
+  acceptance. Preserve ten-minute jobs, 90-second Go suites and C# timeouts.
+- CI exposed and corrected an obsolete Linux-only diagnostic assertion and a
+  missing Windows-only indirect dependency in the Go acceptance client. Wintun
+  was already authenticated by go.sum; pin its existing exact version so builds
+  retain `-mod=readonly`. No networking implementation is rewritten into C#.
+- Native Windows subsequently passed helper launch/stop/restart but exposed an
+  executable deletion sharing lock in the fixture. Reuse the existing three-second
+  reap budget for narrowly scoped Windows sharing/access retries, after process
+  exit; add a real file-sharing-lock regression and validate the cleanup root.
+- Reproduce the previously qualified ARM64 Jellyfin teardown timeout on an early
+  J8 run. Add a final five-second host-socket drain while encrypted clients remain
+  alive, before their queued FIN/RST packets can be discarded. Retain the original
+  25-second server shutdown bound and all earlier failure/retry records. Add drain
+  ordering/failure regressions; final media evidence must verify the drain flag.
+- [x] Final native candidate commit `17aadef21fbb6577c87f5960d2e8f117bb513bbe`
+  passes all five [native platforms](https://github.com/irctrakz/jellyfin-plugin-wgslirp/actions/runs/48843385672),
+  [Windows/Linux x64/ARM64 suites](https://github.com/irctrakz/jellyfin-plugin-wgslirp/actions/runs/48843385626)
+  and [package install/upgrade/rollback](https://github.com/irctrakz/jellyfin-plugin-wgslirp/actions/runs/48843385679).
+  All five candidates pass native Go process/pipe, C# lifecycle/policy/API and
+  generated-template encrypted TCP checks. Linux candidate binary hashes exactly
+  match published helper pins; Windows/macOS hashes remain candidate observations.
+- [x] All four [Linux native/container Jellyfin jobs](https://github.com/irctrakz/jellyfin-plugin-wgslirp/actions/runs/48842772544)
+  pass first attempt at `4b5672cea61e17d4b05d0baa8c6e8da0481a22ba`, including final
+  host-socket drain, graceful shutdown, fixture deletion and JellyGuard/restart
+  denial checks. The later `17aadef` changes only native Windows test fixture
+  cleanup; runtime, packaging, helper pins and media assertions are unchanged.
+- [x] Verify all 12 artifact hashes and compare five candidate, four media and one
+  earlier failed ARM64 result with exact job-log JSON. Both actual package ZIPs,
+  per-file hashes and provenance sidecars verify: media build `4b5672c` SHA-256
+  `76feee596c848ee41309f9d07d8b88a307a515c8eba894a4376c5551a4a3ec3a`;
+  native checkpoint `17aadef` SHA-256
+  `5962b593a8da735430ea5da7c1d1ed48b8d1a608e54358c7dc5e9bf45d9c8b19`.
+  The four media jobs match their own package gate, not the distinct later build.
+  Save sanitized evidence in plugin `docs/acceptance/J8-2026-12-11.json` and explain
+  acceptance boundaries in `docs/CROSS_PLATFORM_ACCEPTANCE.md`. All 17 Python and
+  26 dashboard tests pass; no existing timeout was increased.
+- [x] Commit and push plugin evidence-only `72425f5`; its changes are documentation
+  and sanitized results only. Tested implementation and fixture commits remain
+  identified above rather than treating the documentation commit as a new test run.
+- [ ] Review this J8 checkpoint before further delivery. J8 remains in progress,
+  with Linux still the only accepted distributed helper bundle; no release made.
+- [ ] Complete Windows/macOS release-helper pins, actual packaged native
+  install/upgrade/rollback, downloaded signing/quarantine policy and real Jellyfin
+  media acceptance before marking J8 or cross-platform delivery complete.
 
 ## Coordinated delivery checkpoints
 
