@@ -2334,6 +2334,60 @@ a cross-compiled binary alone does not complete platform support.
   workflow changes follow tested `9579e45`. Preserve exact tested commit attribution.
 - [ ] Review this fix before proceeding; J8 remains in progress.
 
+### Linux catalog release preparation (J8 remains incomplete)
+
+- [x] Prepare a custom Jellyfin repository entry for JellyGuard 1.0.0.0, stable
+  GUID and ABI 12.4.0.0, explicitly labeled Linux x64/ARM64 only. Jellyfin's schema
+  has no OS filter; do not advertise Windows/macOS distribution or complete J8.
+- [x] Freeze the already accepted ZIP from source `9579e45`, not a new build:
+  SHA-256 `2bf0a60a021af5ee9753fdb1cce3cc5f41a053a5104b2768ae8e6538084fa015`.
+  Generate Jellyfin-required catalog MD5 `a6a51b3ebd41891ebb951d9b3bd3a53e`
+  only after authenticating SHA-256, per-file hashes and source/platform provenance.
+- [x] Prepare `catalog/manifest.json`, `catalog/release-plan.json`, immutable local
+  assets and publication-ready notes. Proposed tag `v1.0.0.0` targets the package
+  source commit. Future manifest URL uses the latest GitHub release asset; package
+  source URL uses the immutable version tag. No CI/expiring URL in the catalog.
+- [x] Add non-publishing preparation/verification tooling and negative regressions
+  for checksum/identity/version/ABI/source/URL changes, other platforms, unsafe
+  extras, modified notes/plans, publication status and output overwrite refusal.
+  All 25 local Python checks pass. Preparation workflow permissions are read-only.
+- [x] Add real Jellyfin catalog acceptance for native/container Linux x64/ARM64:
+  start without a manually extracted plugin, serve a private test repository,
+  reject a bad MD5 before extraction, install through Jellyfin's catalog API,
+  restart/load, verify helper permissions/digest and encrypted authenticated access.
+- [x] Preparation/harness `af6994188a4df4cfde41050a8ebffd2f0839c43d` passes
+  [catalog installation and exact-byte playback](https://github.com/irctrakz/jellyfin-plugin-wgslirp/actions/runs/48928130781)
+  on all four native/container Linux x64/ARM64 configurations. Every catalog case
+  rejects a downloaded bad-MD5 control before extraction, installs into
+  `JellyGuard_1.0.0.0`, restarts/loads JellyGuard, verifies helper execution/digest
+  and serves an encrypted authenticated client. Each then passes the full J7
+  media suite against the exact frozen release ZIP from `9579e45`, SHA-256 `2bf0a6...`.
+  Paced streams run 120.080-120.104 seconds; socket drain, graceful cleanup and
+  private fixture deletion pass. No existing timeout is increased.
+- [x] Relevant [Windows/Linux suites](https://github.com/irctrakz/jellyfin-plugin-wgslirp/actions/runs/48928130816),
+  [five native candidate platforms](https://github.com/irctrakz/jellyfin-plugin-wgslirp/actions/runs/48928130799)
+  and [package lifecycle](https://github.com/irctrakz/jellyfin-plugin-wgslirp/actions/runs/48928130841)
+  pass. All 25 Python and 26 dashboard tests pass. A newly built preparation-branch
+  package is not substituted for the immutable release candidate.
+- [x] Download and verify four review-bundle digests, every staged release asset
+  hash, and eight exact catalog/media JSON results against job logs. Each bundle
+  carries the same manifest SHA-256
+  `688b1f187bb26934f6a58d8eac93629a9e265684c4f125ef722e9d7a2aa302e7`,
+  release notes/lock and frozen ZIP/checksum/provenance. Save sanitized receipts in
+  plugin `docs/acceptance/LINUX-CATALOG-2026-12-11.json`; document reproduction,
+  private-mirror scope, proposed source tag, manual-install migration and an
+  ID-bound publication checklist in `docs/LINUX_CATALOG_RELEASE.md`.
+- [x] Commit and push plugin preparation plus documentation/evidence on
+  `codex/j1-review-fixes`, ending at `586da5a243e8545cc947a80c3ae5796c0234cb82`.
+  This final documentation commit leaves tested harness `af69941` and frozen
+  package source `9579e45` unchanged.
+- The intended public manifest URL is the latest stable GitHub release asset;
+  version ZIP URLs are immutable. These URLs remain unpublished/unverified until
+  separate publication approval. The proposed remote tag was checked absent.
+  No tag, release or live catalog was created; J8 is not marked complete.
+- [ ] Review release notes, manifest, release asset lock and catalog evidence before
+  any tag, GitHub release or live catalog publication. J8 remains incomplete.
+
 ## Coordinated delivery checkpoints
 
 | Checkpoint | Required work | Result |
